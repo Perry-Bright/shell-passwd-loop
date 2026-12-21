@@ -1,0 +1,84 @@
+#!/bin/bash
+# userhome — print a user's home directory from a passwd-format file
+# Usage: userhome [-f FILE] [USERNAME]
+
+set -u
+
+usage() {
+    cat <<'USAGE'
+Usage: userhome [-f FILE] [USERNAME]
+
+Print the home directory of USERNAME from a passwd-format file.
+
+Options:
+  -f FILE       Read FILE instead of /etc/passwd.
+  -h, --help    Show this help and exit.
+      --usage   Show brief usage and exit.
+
+If USERNAME is omitted, the current user is used.
+
+Exit codes:
+  0  success
+  1  user not found
+  2  file not found
+ 64  bad usage / unknown option
+USAGE
+}
+
+file="/etc/passwd"
+user=""
+
+# ---- argument parsing ----
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -f)
+            if [ $# -lt 2 ]; then
+                echo "Error: -f requires a file argument" >&2
+                usage >&2
+                exit 64
+            fi
+            file="$2"
+            shift 2
+            ;;
+        -h|--help|--usage)
+            usage
+            exit 0
+            ;;
+        -*)
+            echo "Error: unknown option: $1" >&2
+            usage >&2
+            exit 64
+            ;;
+        *)
+            if [ -n "$user" ]; then
+                echo "Error: too many arguments" >&2
+                usage >&2
+                exit 64
+            fi
+            user="$1"
+            shift
+            ;;
+    esac
+done
+
+# ---- default user = current user ----
+if [ -z "$user" ]; then
+    user="$(id -un)"
+fi
+
+# ---- file must exist ----
+if [ ! -f "$file" ]; then
+    echo "Error: file not found: $file" >&2
+    exit 2
+fi
+
+# ---- grep the line, cut field 6 (home) ----
+line="$(grep "^${user}:" "$file" | head -n 1)"
+
+if [ -z "$line" ]; then
+    echo "Error: user not found: $user" >&2
+    exit 1
+fi
+
+printf '%s\n' "$line" | cut -d: -f6
+exit 0
